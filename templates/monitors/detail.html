@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}{{ monitor.display_name }} — Page Sentinel{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+    <div>
+        <a href="/" class="text-muted" style="font-size:13px">← Monitors</a>
+        <h1 style="font-size:22px;font-weight:700;margin-top:8px;">{{ monitor.display_name }}</h1>
+        <div class="flex items-center gap-3 mt-2">
+            {% if monitor.status == 'active' %}<span class="badge badge-active">● Ativo</span>
+            {% elif monitor.status == 'changed' %}<span class="badge badge-changed">⚠ Mudança detectada</span>
+            {% elif monitor.status == 'error' %}<span class="badge badge-error">✕ Erro</span>
+            {% else %}<span class="badge badge-pending">◌ Aguardando</span>{% endif %}
+            {% if monitor.mode == 'text' %}
+            <span class="badge" style="background:rgba(16,185,129,.12);color:var(--color-success)">📝 Texto
+                Visível</span>
+            {% elif monitor.mode == 'json' %}
+            <span class="badge" style="background:rgba(245,158,11,.12);color:#f59e0b">{ } JSON / API</span>
+            {% else %}
+            <span class="badge" style="background:rgba(99,102,241,.12);color:var(--color-accent)">&lt;/&gt; HTML
+                Bruto</span>
+            {% endif %}
+            <span class="text-muted mono" style="font-size:12px">{{ monitor.url|truncatechars:60 }}</span>
+        </div>
+    </div>
+    <div class="flex gap-2">
+        <a href="{% url 'monitor-snapshot' monitor.id %}" class="btn btn-secondary">📸 Snapshot</a>
+        <form method="post" action="{% url 'monitor-check' monitor.id %}">{% csrf_token %}
+            <button type="submit" class="btn btn-secondary">↻ Verificar agora</button>
+        </form>
+        {% if monitor.has_change %}
+        <form method="post" action="{% url 'monitor-reset' monitor.id %}">{% csrf_token %}
+            <button type="submit" class="btn btn-warning">Reset Status</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{% url 'monitor-delete' monitor.id %}"
+            onsubmit="return confirm('Deletar este monitor permanentemente?')">{% csrf_token %}
+            <button type="submit" class="btn btn-danger">Deletar</button>
+        </form>
+    </div>
+</div>
+
+<div class="grid grid-3 mb-6">
+    <div class="stat-card">
+        <div class="stat-value">{{ monitor.interval_display }}</div>
+        <div class="stat-label">Intervalo de verificação</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ changes|length }}</div>
+        <div class="stat-label">Mudanças detectadas</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value" style="font-size:16px;padding-top:4px">
+            {% if monitor.last_checked_at %}{{ monitor.last_checked_at|date:"d/m/Y H:i" }}{% else %}<span
+                class="text-dim">—</span>{% endif %}
+        </div>
+        <div class="stat-label">Última verificação</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 style="font-size:15px;font-weight:600;">Histórico de Mudanças</h2>
+        <span class="text-muted" style="font-size:13px">{{ changes|length }} registros</span>
+    </div>
+    {% if changes %}
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Detectada em</th>
+                <th>Linhas adicionadas</th>
+                <th>Linhas removidas</th>
+                <th>Ação</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for change in changes %}
+            <tr>
+                <td>{{ change.detected_at|date:"d/m/Y H:i:s" }}</td>
+                <td style="color:var(--color-success)">
+                    +{{ change.diff_content|linebreaksbr|truncatechars:0 }}
+                    {% with change.diff_content as diff %}
+                    {% comment %}Conta linhas iniciadas com +{% endcomment %}
+                    —
+                    {% endwith %}
+                </td>
+                <td>—</td>
+                <td>
+                    <a href="{% url 'monitor-diff' monitor.id change.id %}" class="btn btn-secondary btn-sm">Ver
+                        diff</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state" style="padding:40px">
+        <p>Nenhuma mudança detectada ainda.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

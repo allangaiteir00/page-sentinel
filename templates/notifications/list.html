@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Notificações — Page Sentinel{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+    <div>
+        <h1 style="font-size:22px;font-weight:700;">Notificações</h1>
+        <p class="text-muted mt-1">Alertas de mudanças detectadas nos seus monitors.</p>
+    </div>
+    {% if notifications %}
+    <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-secondary">✓ Marcar todas como lidas</button>
+    </form>
+    {% endif %}
+</div>
+
+{% if notifications %}
+<div class="card">
+    {% for notification in notifications %}
+    <div
+        style="padding:16px 20px;border-bottom:var(--glass-border);display:flex;align-items:flex-start;gap:16px;{% if not notification.is_read %}background:var(--color-accent-muted);{% endif %}">
+        <div
+            style="width:8px;height:8px;border-radius:50%;margin-top:6px;flex-shrink:0;background:{% if notification.is_read %}var(--color-text-dim){% else %}var(--color-accent){% endif %}">
+        </div>
+        <div style="flex:1">
+            <p style="font-size:13px;font-weight:{% if notification.is_read %}400{% else %}500{% endif %}">{{
+                notification.message }}</p>
+            <p class="text-dim mt-1" style="font-size:12px">{{ notification.created_at|date:"d/m/Y H:i" }}</p>
+        </div>
+        {% if notification.monitor %}
+        <a href="{% url 'monitor-detail' notification.monitor.id %}" class="btn btn-secondary btn-sm">Ver monitor</a>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card">
+    <div class="empty-state">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-dim)" stroke-width="1.5"
+            style="margin:0 auto 16px">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+        <h3>Nenhuma notificação</h3>
+        <p class="mt-2">Você receberá alertas aqui quando mudanças forem detectadas.</p>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

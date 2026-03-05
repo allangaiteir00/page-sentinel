@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Snapshot — {{ monitor.display_name }} — Page Sentinel{% endblock %}
+
+{% block extra_css %}
+<style>
+    .snapshot-meta {
+        display: flex;
+        gap: 24px;
+        flex-wrap: wrap;
+        margin-bottom: 24px;
+    }
+
+    .snapshot-meta-item {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .snapshot-meta-label {
+        font-size: 11px;
+        color: var(--color-text-dim);
+        text-transform: uppercase;
+        letter-spacing: .05em;
+    }
+
+    .snapshot-meta-value {
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .snapshot-box {
+        background: var(--color-surface);
+        border: var(--glass-border);
+        border-radius: var(--radius);
+        overflow: hidden;
+    }
+
+    .snapshot-box-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 16px;
+        background: var(--color-surface-2);
+        border-bottom: var(--glass-border);
+        font-size: 12px;
+        color: var(--color-text-muted);
+    }
+
+    .snapshot-content {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        line-height: 1.7;
+        color: var(--color-text-muted);
+        white-space: pre-wrap;
+        word-break: break-all;
+        padding: 16px;
+        max-height: 600px;
+        overflow-y: auto;
+    }
+
+    .mode-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+    }
+
+    .mode-html {
+        background: rgba(99, 102, 241, 0.12);
+        color: var(--color-accent);
+    }
+
+    .mode-text {
+        background: rgba(16, 185, 129, 0.12);
+        color: var(--color-success);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+    <div>
+        <a href="{% url 'monitor-detail' monitor.id %}" class="text-muted" style="font-size:13px">← {{
+            monitor.display_name }}</a>
+        <h1 style="font-size:20px;font-weight:700;margin-top:8px;">Snapshot Inicial</h1>
+        <p class="text-muted mt-1">Primeira captura realizada pelo monitor</p>
+    </div>
+</div>
+
+<div class="snapshot-meta mb-6">
+    <div class="snapshot-meta-item">
+        <span class="snapshot-meta-label">URL monitorada</span>
+        <a href="{{ monitor.url }}" target="_blank" class="snapshot-meta-value"
+            style="font-family:var(--font-mono);font-size:12px">{{ monitor.url|truncatechars:60 }}</a>
+    </div>
+    <div class="snapshot-meta-item">
+        <span class="snapshot-meta-label">Modo</span>
+        <span class="snapshot-meta-value">
+            {% if monitor.mode == 'text' %}
+            <span class="mode-badge mode-text">📝 Texto Visível</span>
+            {% elif monitor.mode == 'json' %}
+            <span class="mode-badge mode-html">{ } JSON / API</span>
+            {% else %}
+            <span class="mode-badge mode-html">&lt;/&gt; HTML Bruto</span>
+            {% endif %}
+        </span>
+    </div>
+    <div class="snapshot-meta-item">
+        <span class="snapshot-meta-label">Tamanho do snapshot</span>
+        <span class="snapshot-meta-value">{{ monitor.initial_html|length|filesizeformat }}</span>
+    </div>
+    <div class="snapshot-meta-item">
+        <span class="snapshot-meta-label">Criado em</span>
+        <span class="snapshot-meta-value">{{ monitor.created_at|date:"d/m/Y H:i" }}</span>
+    </div>
+</div>
+
+{% if monitor.initial_html %}
+<div class="snapshot-box">
+    <div class="snapshot-box-header">
+        <span>snapshot inicial — {{ monitor.display_name }}</span>
+        <span>{{ monitor.initial_html|length }} caracteres</span>
+    </div>
+    <pre class="snapshot-content">{{ monitor.initial_html }}</pre>
+</div>
+{% else %}
+<div class="card">
+    <div class="empty-state">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-dim)" stroke-width="1.5"
+            style="margin:0 auto 16px">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 8v4l3 3" />
+        </svg>
+        <h3>Nenhum snapshot ainda</h3>
+        <p class="mt-2">O primeiro snapshot será capturado na próxima verificação automática.</p>
+        <form method="post" action="{% url 'monitor-check' monitor.id %}" class="mt-4">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary">↻ Verificar agora</button>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

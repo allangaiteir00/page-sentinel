@@ -1,0 +1,289 @@
+{% extends "base.html" %}
+{% block title %}Diff — {{ monitor.display_name }} — Page Sentinel{% endblock %}
+
+{% block extra_css %}
+<style>
+    .diff-header-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 16px;
+        background: var(--color-surface-2);
+        border: var(--glass-border);
+        border-radius: var(--radius) var(--radius) 0 0;
+        font-size: 12px;
+        color: var(--color-text-muted);
+    }
+
+    .diff-header-bar .filenames {
+        display: flex;
+        gap: 24px;
+        font-family: var(--font-mono);
+        font-size: 11px;
+    }
+
+    .filename-old {
+        color: var(--color-error);
+    }
+
+    .filename-new {
+        color: var(--color-success);
+    }
+
+    .diff-toggle {
+        display: flex;
+        gap: 4px;
+    }
+
+    .diff-toggle button {
+        padding: 4px 12px;
+        border-radius: 4px;
+        font-size: 11px;
+        font-weight: 600;
+        border: 1px solid var(--color-border-strong);
+        cursor: pointer;
+        background: var(--color-surface-3);
+        color: var(--color-text-muted);
+        transition: all .15s;
+    }
+
+    .diff-toggle button.active {
+        background: var(--color-accent);
+        color: #fff;
+        border-color: var(--color-accent);
+    }
+
+    .diff-table-wrap {
+        border: var(--glass-border);
+        border-top: none;
+        border-radius: 0 0 var(--radius) var(--radius);
+        overflow: hidden;
+        overflow-x: auto;
+    }
+
+    .diff-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        line-height: 1.7;
+    }
+
+    .ln {
+        width: 48px;
+        min-width: 48px;
+        text-align: right;
+        padding: 0 10px;
+        color: var(--color-text-dim);
+        user-select: none;
+        border-right: 1px solid rgba(255, 255, 255, 0.05);
+        vertical-align: top;
+    }
+
+    .lc {
+        padding: 0 16px;
+        white-space: pre-wrap;
+        word-break: break-all;
+        vertical-align: top;
+        width: 50%;
+    }
+
+    .row-equal .lc {
+        color: var(--color-text-muted);
+    }
+
+    .row-equal .ln {
+        background: var(--color-surface);
+    }
+
+    .row-delete {
+        background: rgba(239, 68, 68, 0.08);
+    }
+
+    .row-delete .ln {
+        background: rgba(239, 68, 68, 0.15);
+        color: #fca5a5;
+    }
+
+    .row-delete .lc {
+        color: #fca5a5;
+    }
+
+    .row-insert {
+        background: rgba(16, 185, 129, 0.08);
+    }
+
+    .row-insert .ln {
+        background: rgba(16, 185, 129, 0.15);
+        color: #6ee7b7;
+    }
+
+    .row-insert .lc {
+        color: #6ee7b7;
+    }
+
+    .row-replace {
+        background: rgba(245, 158, 11, 0.06);
+    }
+
+    .row-replace .ln {
+        background: rgba(245, 158, 11, 0.1);
+        color: #fcd34d;
+    }
+
+    .row-replace .lc-del {
+        color: #fca5a5;
+    }
+
+    .row-replace .lc-ins {
+        color: #6ee7b7;
+    }
+
+    .row-separator td {
+        text-align: center;
+        padding: 6px;
+        background: rgba(99, 102, 241, 0.05);
+        color: var(--color-text-dim);
+        font-size: 11px;
+        border-top: 1px solid rgba(99, 102, 241, 0.15);
+        border-bottom: 1px solid rgba(99, 102, 241, 0.15);
+    }
+
+    .sign {
+        display: inline-block;
+        width: 14px;
+        font-weight: 700;
+        user-select: none;
+    }
+
+    .sign-del {
+        color: var(--color-error);
+    }
+
+    .sign-ins {
+        color: var(--color-success);
+    }
+
+    .split-divider {
+        width: 1px;
+        background: rgba(255, 255, 255, 0.06);
+        padding: 0;
+    }
+
+    body.view-unified .col-right,
+    body.view-unified .split-divider {
+        display: none;
+    }
+
+    body.view-unified .lc {
+        width: 100%;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+    <div>
+        <a href="{% url 'monitor-detail' monitor.id %}" class="text-muted" style="font-size:13px">← {{
+            monitor.display_name }}</a>
+        <h1 style="font-size:20px;font-weight:700;margin-top:8px;">Diff de Mudança</h1>
+        <p class="text-muted mt-1">Detectada em {{ change.detected_at|date:"d/m/Y H:i:s" }}</p>
+    </div>
+</div>
+
+<div class="grid grid-3 mb-6">
+    <div class="stat-card">
+        <div class="stat-value" style="color:var(--color-success)">+{{ stats.added }}</div>
+        <div class="stat-label">Linhas adicionadas</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value" style="color:var(--color-error)">-{{ stats.removed }}</div>
+        <div class="stat-label">Linhas removidas</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value mono" style="font-size:14px;padding-top:6px">{{ monitor.url|truncatechars:28 }}</div>
+        <div class="stat-label">URL monitorada</div>
+    </div>
+</div>
+
+<div class="diff-header-bar">
+    <div class="filenames">
+        <span class="filename-old">― anterior</span>
+        <span class="filename-new">+++ atual</span>
+    </div>
+    <div class="diff-toggle">
+        <button onclick="setView('split')" id="btn-split" class="active">Split</button>
+        <button onclick="setView('unified')" id="btn-unified">Unified</button>
+    </div>
+</div>
+
+<div class="diff-table-wrap">
+    <table class="diff-table">
+        <tbody>
+            {% for row in diff_rows %}
+            {% if row.type == 'separator' %}
+            <tr class="row-separator">
+                <td colspan="5">··· {{ row.hidden }} linha{{ row.hidden|pluralize:"s" }} sem alteração ···</td>
+            </tr>
+            {% elif row.type == 'equal' %}
+            <tr class="row-equal">
+                <td class="ln">{{ row.left_no }}</td>
+                <td class="lc"><span class="sign" style="color:transparent"> </span>{{ row.left }}</td>
+                <td class="split-divider"></td>
+                <td class="ln col-right">{{ row.right_no }}</td>
+                <td class="lc col-right"><span class="sign" style="color:transparent"> </span>{{ row.right }}</td>
+            </tr>
+            {% elif row.type == 'delete' %}
+            <tr class="row-delete">
+                <td class="ln">{{ row.left_no }}</td>
+                <td class="lc"><span class="sign sign-del">-</span>{{ row.left }}</td>
+                <td class="split-divider"></td>
+                <td class="ln col-right"></td>
+                <td class="lc col-right" style="opacity:.2"><span class="sign"> </span></td>
+            </tr>
+            {% elif row.type == 'insert' %}
+            <tr class="row-insert">
+                <td class="ln"></td>
+                <td class="lc" style="opacity:.2"><span class="sign"> </span></td>
+                <td class="split-divider"></td>
+                <td class="ln col-right">{{ row.right_no }}</td>
+                <td class="lc col-right"><span class="sign sign-ins">+</span>{{ row.right }}</td>
+            </tr>
+            {% elif row.type == 'replace' %}
+            <tr class="row-replace">
+                <td class="ln">{{ row.left_no }}</td>
+                <td class="lc lc-del"><span class="sign sign-del">-</span>{{ row.left }}</td>
+                <td class="split-divider"></td>
+                <td class="ln col-right">{{ row.right_no }}</td>
+                <td class="lc lc-ins col-right"><span class="sign sign-ins">+</span>{{ row.right }}</td>
+            </tr>
+            {% endif %}
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<details class="mt-6">
+    <summary style="cursor:pointer;color:var(--color-text-muted);font-size:13px;padding:8px 0">Ver diff unificado raw
+    </summary>
+    <div class="card mt-2">
+        <div class="card-body" style="padding:16px">
+            <pre
+                style="font-family:var(--font-mono);font-size:11px;color:var(--color-text-muted);white-space:pre-wrap;word-break:break-all;max-height:320px;overflow-y:auto;margin:0">{{ change.diff_content }}</pre>
+        </div>
+    </div>
+</details>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function setView(mode) {
+        document.body.classList.toggle('view-unified', mode === 'unified');
+        document.getElementById('btn-split').classList.toggle('active', mode === 'split');
+        document.getElementById('btn-unified').classList.toggle('active', mode === 'unified');
+        localStorage.setItem('diff-view', mode);
+    }
+    const saved = localStorage.getItem('diff-view') || 'split';
+    setView(saved);
+</script>
+{% endblock %}

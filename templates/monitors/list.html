@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Monitors — Page Sentinel{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+    <div>
+        <h1 style="font-size:22px;font-weight:700;">Seus Monitors</h1>
+        <p class="text-muted mt-1">Acompanhe mudanças em tempo real nos seus sites favoritos.</p>
+    </div>
+    <a href="{% url 'monitor-create' %}" class="btn btn-primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+        Novo Monitor
+    </a>
+</div>
+
+<div class="grid grid-3 mb-6">
+    <div class="stat-card">
+        <div class="stat-value">{{ total }}</div>
+        <div class="stat-label">Total de monitors</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value" style="color:var(--color-warning)">{{ changed_count }}</div>
+        <div class="stat-label">Com mudanças detectadas</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value" style="color:var(--color-error)">{{ error_count }}</div>
+        <div class="stat-label">Com erros</div>
+    </div>
+</div>
+
+{% if monitors %}
+<div class="card">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Site</th>
+                <th>Status</th>
+                <th>Intervalo</th>
+                <th>Última verificação</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for monitor in monitors %}
+            <tr>
+                <td>
+                    <a href="{% url 'monitor-detail' monitor.id %}" style="font-weight:500;color:var(--color-text)">
+                        {{ monitor.display_name }}
+                    </a>
+                    {% if monitor.name %}
+                    <div class="text-dim mono" style="font-size:11px;margin-top:2px">{{ monitor.url|truncatechars:50 }}
+                    </div>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if monitor.status == 'active' %}<span class="badge badge-active">● Ativo</span>
+                    {% elif monitor.status == 'changed' %}<span class="badge badge-changed">⚠ Mudança</span>
+                    {% elif monitor.status == 'error' %}<span class="badge badge-error">✕ Erro</span>
+                    {% else %}<span class="badge badge-pending">◌ Aguardando</span>{% endif %}
+                </td>
+                <td class="text-muted">{{ monitor.interval_display }}</td>
+                <td class="text-muted">
+                    {% if monitor.last_checked_at %}{{ monitor.last_checked_at|date:"d/m/Y H:i" }}{% else %}<span
+                        class="text-dim">—</span>{% endif %}
+                </td>
+                <td>
+                    <div class="flex gap-2" style="flex-wrap:wrap">
+                        {% if monitor.has_change %}
+                        {% with last_change=monitor.changes.last %}
+                        {% if last_change %}
+                        <a href="{% url 'monitor-diff' monitor.id last_change.id %}" class="btn btn-sm"
+                            style="background:var(--color-warning);color:#000;font-weight:700;animation:pulse 2s infinite">
+                            🔍 Ver Diff
+                        </a>
+                        {% endif %}
+                        {% endwith %}
+                        {% endif %}
+                        <form method="post" action="{% url 'monitor-check' monitor.id %}">{% csrf_token %}
+                            <button type="submit" class="btn btn-secondary btn-sm" title="Verificar agora">↻</button>
+                        </form>
+                        {% if monitor.has_change %}
+                        <form method="post" action="{% url 'monitor-reset' monitor.id %}">{% csrf_token %}
+                            <button type="submit" class="btn btn-warning btn-sm">Reset</button>
+                        </form>
+                        {% endif %}
+                        <form method="post" action="{% url 'monitor-delete' monitor.id %}"
+                            onsubmit="return confirm('Deletar este monitor?')">{% csrf_token %}
+                            <button type="submit" class="btn btn-danger btn-sm">✕</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="card">
+    <div class="empty-state">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-dim)" stroke-width="1.5"
+            style="margin:0 auto 16px">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 8v4l3 3" />
+        </svg>
+        <h3>Nenhum monitor ainda</h3>
+        <p class="mt-2">Crie seu primeiro monitor para começar a rastrear mudanças em sites.</p>
+        <a href="{% url 'monitor-create' %}" class="btn btn-primary mt-4">+ Criar Monitor</a>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
